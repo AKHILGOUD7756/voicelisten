@@ -9,25 +9,27 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--card:#181b21;--text:#f1f3f6;--muted:#8a919c;--accent:#60a5fa;--rec:#f87171;--ok:#4ade80;--warn:#fbbf24;--line:#2a2f38;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0f1115;--card:#181b21;--text:#f1f3f6;--muted:#8a919c;--accent:#60a5fa;--rec:#f87171;--ok:#4ade80;--warn:#fbbf24;--line:#2a2f38;color-scheme:dark}
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center}
-main{width:100%;max-width:780px;padding:18px 14px;display:flex;flex-direction:column;gap:12px}
-h1{font-size:1.2rem;margin:0}
+main{width:100%;max-width:780px;padding:16px 12px;display:flex;flex-direction:column;gap:12px}
+h1{font-size:1.15rem;margin:0}
 h2{font-size:.95rem;margin:0 0 6px}
 .sub{margin:0;color:var(--muted);font-size:.88rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
-.box{min-height:34vh;max-height:46vh;overflow-y:auto;font-size:1.5rem;line-height:1.5}
+.box{min-height:30vh;max-height:44vh;overflow-y:auto;font-size:1.35rem;line-height:1.5;word-wrap:break-word;overflow-wrap:anywhere}
 .final{color:var(--text)}.interim{color:var(--muted)}.hint{color:var(--muted);font-size:1rem}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-button{border:0;border-radius:10px;padding:11px 18px;font-size:.95rem;font-weight:600;cursor:pointer;background:var(--accent);color:#fff}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{border:0;border-radius:10px;padding:12px 16px;font-size:.95rem;font-weight:600;cursor:pointer;background:var(--accent);color:#fff;touch-action:manipulation}
 button.rec{background:var(--rec)}button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
 .meter{position:relative;height:18px;background:var(--line);border-radius:9px;overflow:hidden}
 .zone{position:absolute;top:0;bottom:0;background:var(--ok);opacity:.25}
 .meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--accent);transition:width .07s}
 .scale{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);margin-top:3px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.stat{text-align:center}.stat b{display:block;font-size:1.5rem}.stat span{font-size:.75rem;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:560px){.grid{grid-template-columns:repeat(4,1fr)}}
+.stat{text-align:center}.stat b{display:block;font-size:1.4rem}.stat span{font-size:.75rem;color:var(--muted)}
 .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--rec)}
-#msg{font-size:.9rem;min-height:1.3em}
+#msg{font-size:.9rem;min-height:1.3em;margin-top:6px}
 ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-height:1.6}
 .note{font-size:.75rem;color:var(--muted);margin:6px 0 0}
 </style>
@@ -39,7 +41,8 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
 
   <div class="card">
     <h2>1. Quiet room check</h2>
-    <div class="row"><button class="ghost" id="calib">Check background noise (4 sec, stay silent)</button><span id="calres" class="sub"></span></div>
+    <div class="row"><button class="ghost" id="calib">Check background noise (4 sec, stay silent)</button></div>
+    <p id="calres" class="sub" style="margin-top:8px"></p>
   </div>
 
   <div class="card">
@@ -61,8 +64,8 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
     <button id="toggle">Start listening</button>
     <button class="ghost" id="copy">Copy</button>
     <button class="ghost" id="clear">Clear</button>
-    <span id="st" class="sub"></span>
   </div>
+  <p id="st" class="sub"></p>
 
   <div class="card">
     <h2>Test tips</h2>
@@ -71,9 +74,9 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
       <li>Wired headset, mic about two fingers from the corner of your mouth, not in front of your lips.</li>
       <li>Use a quiet room. Turn off fans, TV and music.</li>
       <li>Start within 1–2 seconds after the beep. About 5–6 seconds of silence can skip the question.</li>
-      <li>Avoid fillers like "um" and "uh". Read the sample at the same pace you will use in the test.</li>
+      <li>Avoid fillers like “um” and “uh”. Read the sample at the same pace you will use in the test.</li>
     </ul>
-    <p class="note">The level is relative to your device (dBFS), not true room decibels. A browser cannot measure real dB SPL. Test rules and numbers come from a web summary and can differ by company, so check your recruiter's instructions.</p>
+    <p class="note">The level is relative to your device (dBFS), not true room decibels. A browser cannot measure real dB SPL. On phones the level meter is off while listening, because a phone cannot share its microphone with speech recognition. Test rules and numbers come from a web summary and can differ by company, so check your recruiter’s instructions.</p>
   </div>
 </main>
 <script>
@@ -81,18 +84,41 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   var $=function(i){return document.getElementById(i)};
   var box=$('box'),btn=$('toggle'),lvl=$('lvl'),msg=$('msg'),st=$('st');
-  var finalText='',interim='',listening=false,rec=null,stream=null,ac=null,an=null,raf=null;
-  var lastVoice=0,startT=0,wordCount=0,fillers=0,calibrating=false,calSamples=[];
+  var isMobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
+  var finalText='',sessionFinal='',interim='',listening=false,rec=null,stream=null,ac=null,an=null,raf=null;
+  var lastVoice=0,startT=0,calibrating=false,calSamples=[];
   var FILL=/\b(um+|uh+|uhm|umm|er|erm|hmm+)\b/gi;
   var VOICE_DB=-42;
 
   function render(){
-    if(!finalText&&!interim){box.innerHTML='<span class="hint">Your words will show here…</span>';return;}
+    var f=finalText+sessionFinal;
+    if(!f&&!interim){box.innerHTML='<span class="hint">Your words will show here…</span>';return;}
     box.innerHTML='';
-    var f=document.createElement('span');f.className='final';f.textContent=finalText;
-    var i=document.createElement('span');i.className='interim';i.textContent=interim;
-    box.appendChild(f);box.appendChild(i);box.scrollTop=box.scrollHeight;
+    var a=document.createElement('span');a.className='final';a.textContent=f;
+    var b=document.createElement('span');b.className='interim';b.textContent=interim;
+    box.appendChild(a);box.appendChild(b);box.scrollTop=box.scrollHeight;
   }
+  function recount(){
+    var all=(finalText+sessionFinal).trim();
+    var words=all?all.split(/\s+/).length:0;
+    var m=all.match(FILL);
+    $('fil').textContent=m?m.length:0;
+    var mins=(performance.now()-startT)/60000;
+    $('wpm').textContent=mins>0.05?Math.round(words/mins):0;
+  }
+
+  // Timer for silence and words per minute (works on phone and desktop)
+  setInterval(function(){
+    if(!listening)return;
+    var sil=(performance.now()-lastVoice)/1000;
+    var se=$('sil');se.textContent=sil.toFixed(1)+'s';
+    se.className=sil>=5?'bad':sil>=3.5?'warn':'ok';
+    if(isMobile){
+      if(sil>=3.5){msg.textContent='Silence is getting long. Keep speaking.';msg.className='warn';}
+      else{msg.textContent='Listening… speak clearly.';msg.className='ok';}
+    }
+    recount();
+  },250);
 
   async function openMic(){
     if(stream)return true;
@@ -100,29 +126,24 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
       stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     }catch(e){msg.textContent='Microphone blocked. Allow mic access, or open this page in its own tab.';msg.className='bad';return false;}
     ac=new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==='suspended'){try{ac.resume()}catch(x){}}
     var src=ac.createMediaStreamSource(stream);an=ac.createAnalyser();an.fftSize=1024;src.connect(an);
     var d=new Float32Array(an.fftSize);
     (function loop(){
       an.getFloatTimeDomainData(d);
       var s=0,pk=0;for(var k=0;k<d.length;k++){var v=Math.abs(d[k]);s+=v*v;if(v>pk)pk=v;}
       var rms=Math.sqrt(s/d.length),db=rms>0?20*Math.log10(rms):-100;
-      var pct=Math.max(0,Math.min(100,(db+70)/60*100)); // -70..-10 dBFS
-      lvl.style.width=pct+'%';
+      lvl.style.width=Math.max(0,Math.min(100,(db+70)/60*100))+'%';
       $('db').textContent=db>-99?Math.round(db):'--';
-      var now=performance.now();
       if(calibrating){calSamples.push(db);}
-      else if(listening){
-        if(db>VOICE_DB)lastVoice=now;
-        var sil=(now-lastVoice)/1000;
-        var se=$('sil');se.textContent=sil.toFixed(1)+'s';
-        se.className=sil>=5?'bad':sil>=3.5?'warn':'ok';
+      else if(listening&&!isMobile){
+        if(db>VOICE_DB)lastVoice=performance.now();
         if(db>VOICE_DB){
           if(pk>0.97){msg.textContent='Too loud, it may distort. Move the mic back a little.';msg.className='bad';}
           else if(db<-32){msg.textContent='A bit quiet. Speak up or bring the mic slightly closer.';msg.className='warn';}
           else if(db>-12){msg.textContent='Too loud. Speak softer or move the mic away.';msg.className='warn';}
           else{msg.textContent='Good, clear level.';msg.className='ok';}
-        }else if(sil>=3.5){msg.textContent='Silence is getting long. Keep speaking.';msg.className='warn';}
-        var mins=(now-startT)/60000;if(mins>0.05)$('wpm').textContent=Math.round(wordCount/mins);
+        }else if((performance.now()-lastVoice)>=3500){msg.textContent='Silence is getting long. Keep speaking.';msg.className='warn';}
       }
       raf=requestAnimationFrame(loop);
     })();
@@ -135,9 +156,9 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
   }
 
   $('calib').onclick=async function(){
-    if(listening)return;
+    if(listening){$('calres').textContent='Press Stop first, then check noise.';return;}
     if(!(await openMic()))return;
-    calibrating=true;calSamples=[];$('calres').textContent='Measuring… stay silent';
+    calibrating=true;calSamples=[];$('calres').className='sub';$('calres').textContent='Measuring… stay silent';
     setTimeout(function(){
       calibrating=false;
       var avg=calSamples.reduce(function(a,b){return a+b},0)/Math.max(1,calSamples.length);
@@ -150,41 +171,55 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
     },4000);
   };
 
-  if(!SR){st.textContent='Live captions need Chrome, Edge or Safari.';btn.disabled=true;btn.style.opacity=.5;return;}
+  if(!SR){st.textContent='Live captions need Chrome (Android), Edge, or Safari. This browser does not support speech recognition.';btn.disabled=true;btn.style.opacity=.5;return;}
 
   function start(){
-    rec=new SR();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;
+    if(stream)closeMic(); // free the mic from the noise check
+    rec=new SR();
+    rec.lang='en-US';
+    rec.continuous=!isMobile;   // phones work better one sentence at a time, restarted automatically
+    rec.interimResults=true;
+    rec.maxAlternatives=1;
     rec.onresult=function(e){
-      interim='';
-      for(var i=e.resultIndex;i<e.results.length;i++){
+      var sf='',si='';
+      for(var i=0;i<e.results.length;i++){
         var t=e.results[i][0].transcript;
-        if(e.results[i].isFinal){
-          finalText+=t.trim()+' ';
-          wordCount+=t.trim().split(/\s+/).filter(Boolean).length;
-          var m=t.match(FILL);if(m){fillers+=m.length;$('fil').textContent=fillers;}
-        }else interim+=t;
+        if(e.results[i].isFinal)sf+=t.trim()+' ';else si+=t;
       }
-      render();
+      sessionFinal=sf;interim=si;
+      lastVoice=performance.now();
+      render();recount();
     };
     rec.onerror=function(e){
-      if(e.error==='not-allowed'||e.error==='service-not-allowed'){st.textContent='Speech recognition blocked. Open in its own tab and allow the mic.';stop();}
+      if(e.error==='not-allowed'||e.error==='service-not-allowed'){st.textContent='Speech recognition blocked. Allow the microphone in browser settings, or open this page in its own tab.';stop();}
       else if(e.error==='audio-capture'){st.textContent='No microphone found. Check your mic.';}
-      else if(e.error==='network'){st.textContent='No internet. Chrome needs internet for speech recognition.';}
+      else if(e.error==='network'){st.textContent='No internet. Speech recognition needs internet.';}
       else if(e.error!=='no-speech'&&e.error!=='aborted'){st.textContent='Error: '+e.error;}
     };
-    rec.onend=function(){if(listening){try{rec.start()}catch(x){}}};
-    listening=true;startT=lastVoice=performance.now();wordCount=0;fillers=0;$('fil').textContent=0;$('wpm').textContent=0;
+    rec.onend=function(){
+      finalText+=sessionFinal;sessionFinal='';interim='';render();
+      if(listening){setTimeout(function(){try{rec.start()}catch(x){}},isMobile?250:0);}
+    };
+    listening=true;startT=lastVoice=performance.now();
+    $('fil').textContent=0;$('wpm').textContent=0;
     try{rec.start()}catch(x){}
-    openMic();
+    if(isMobile){
+      msg.textContent='Listening… speak clearly. (Level meter is off on phones while listening.)';msg.className='ok';
+    }else{
+      openMic(); // desktop only: level meter alongside recognition
+    }
     btn.textContent='Stop';btn.className='rec';st.textContent='Listening…';
   }
   function stop(){
-    listening=false;if(rec){try{rec.stop()}catch(x){}}
-    closeMic();interim='';render();btn.textContent='Start listening';btn.className='';st.textContent='Stopped';
+    listening=false;
+    if(rec){try{rec.stop()}catch(x){}}
+    closeMic();
+    finalText+=sessionFinal;sessionFinal='';interim='';render();
+    btn.textContent='Start listening';btn.className='';st.textContent='Stopped';
   }
   btn.onclick=function(){listening?stop():start()};
-  $('clear').onclick=function(){finalText='';interim='';fillers=0;wordCount=0;$('fil').textContent=0;render();};
-  $('copy').onclick=function(){var t=finalText.trim();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(function(){st.textContent='Copied'}).catch(function(){});};
+  $('clear').onclick=function(){finalText='';sessionFinal='';interim='';startT=performance.now();$('fil').textContent=0;$('wpm').textContent=0;render();};
+  $('copy').onclick=function(){var t=(finalText+sessionFinal).trim();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(function(){st.textContent='Copied'}).catch(function(){});};
 })();
 </script>
 </body>
