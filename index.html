@@ -152,8 +152,7 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
 
   if(!SR){st.textContent='Live captions need Chrome, Edge or Safari.';btn.disabled=true;btn.style.opacity=.5;return;}
 
-  async function start(){
-    if(!(await openMic()))return;
+  function start(){
     rec=new SR();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;
     rec.onresult=function(e){
       interim='';
@@ -167,10 +166,16 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
       }
       render();
     };
-    rec.onerror=function(e){if(e.error==='not-allowed'||e.error==='service-not-allowed'){st.textContent='Speech recognition blocked. Open in its own tab.';stop();}};
+    rec.onerror=function(e){
+      if(e.error==='not-allowed'||e.error==='service-not-allowed'){st.textContent='Speech recognition blocked. Open in its own tab and allow the mic.';stop();}
+      else if(e.error==='audio-capture'){st.textContent='No microphone found. Check your mic.';}
+      else if(e.error==='network'){st.textContent='No internet. Chrome needs internet for speech recognition.';}
+      else if(e.error!=='no-speech'&&e.error!=='aborted'){st.textContent='Error: '+e.error;}
+    };
     rec.onend=function(){if(listening){try{rec.start()}catch(x){}}};
     listening=true;startT=lastVoice=performance.now();wordCount=0;fillers=0;$('fil').textContent=0;$('wpm').textContent=0;
     try{rec.start()}catch(x){}
+    openMic();
     btn.textContent='Stop';btn.className='rec';st.textContent='Listening…';
   }
   function stop(){
