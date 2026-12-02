@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Live Captions + Voice Test Check-1</title>
+<title>Live Captions + Voice Test Check</title>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--text:#14171c;--muted:#7b828d;--accent:#2563eb;--rec:#dc2626;--ok:#16a34a;--warn:#d97706;--line:#e3e6ea;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--card:#181b21;--text:#f1f3f6;--muted:#8a919c;--accent:#60a5fa;--rec:#f87171;--ok:#4ade80;--warn:#fbbf24;--line:#2a2f38;color-scheme:dark}}
@@ -45,11 +45,11 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
 </head>
 <body>
 <main>
-  <h1>Live Captions + Voice Test Check-1</h1>
+  <h1>Live Captions + Voice Test Check</h1>
   <p class="sub">Words show live as you speak. Grey is still being heard, black is final.</p>
 
   <div class="card">
-    <h2>1. Quiet room check....</h2>
+    <h2>1. Quiet room check</h2>
     <div class="row"><button class="ghost" id="calib">Check background noise (4 sec, stay silent)</button></div>
     <p id="calres" class="sub" style="margin-top:8px"></p>
   </div>
@@ -67,6 +67,13 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
       <div class="stat"><b id="band">--</b><span>speech band 300–3400 Hz</span></div>
       <div class="stat"><b id="snr">--</b><span>voice above noise (dB)</span></div>
     </div>
+  </div>
+
+  <div class="card">
+    <h2>Audio source</h2>
+    <select id="src"><option value="mic">Microphone (human voice, or speaker nearby)</option><option value="file">AI voice file, direct (MP3 / WAV)</option><option value="tab">Website / tab audio, direct</option></select>
+    <input type="file" id="afile" accept="audio/*" style="display:none;margin-top:8px;max-width:100%">
+    <p class="sub" style="margin-top:8px">Direct modes read the sound digitally, not through the microphone, so AI and robotic voices come out clear. They need desktop Chrome or Edge 135 or newer. They do not work on phones.</p>
   </div>
 
   <div class="row">
@@ -126,7 +133,7 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
   var box=$('box'),btn=$('toggle'),lvl=$('lvl'),msg=$('msg'),st=$('st'),dbg=$('dbg');
   var isMobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
   var segs=[],sessSegs=[],interim='',listening=false,rec=null,stream=null,ac=null,an=null,raf=null;
-  var lastVoice=0,startT=0,calibrating=false,calSamples=[],gotAudio=false,gotWords=false,helpTimer=null,fixRules=[],calNoise=null,testRun=null;
+  var lastVoice=0,startT=0,calibrating=false,calSamples=[],gotAudio=false,gotWords=false,helpTimer=null,fixRules=[],calNoise=null,testRun=null,curTrack=null,aud=null,disp=null;
   var FILL=/\b(um+|uh+|uhm|umm|er|erm|hmm+)\b/gi;
   var VOICE_DB=-42;
 
@@ -249,6 +256,26 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
     st.className='sub bad';btn.disabled=true;btn.style.opacity=.5;return;
   }
 
+  var cm=navigator.userAgent.match(/(?:Chrome|Edg)\/(\d+)/),canTrack=!!cm&&+cm[1]>=135&&!isMobile;
+  async function getTrack(mode){
+    try{
+      if(mode==='file'){
+        var f=$('afile').files[0];
+        if(!f){st.className='sub bad';st.textContent='Choose an audio file first.';return null;}
+        aud=new Audio(URL.createObjectURL(f));
+        await new Promise(function(ok,no){aud.oncanplay=ok;aud.onerror=function(){no(new Error('Cannot play this file'))};});
+        var cs=aud.captureStream?aud.captureStream():aud.mozCaptureStream();
+        var tr=cs.getAudioTracks()[0];
+        aud.play();
+        return tr||null;
+      }
+      disp=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+      var at=disp.getAudioTracks()[0];
+      if(!at){st.className='sub bad';st.textContent='No audio shared. Pick a Chrome Tab and tick “Also share tab audio”.';disp.getTracks().forEach(function(t){t.stop()});disp=null;return null;}
+      return at;
+    }catch(e){st.className='sub bad';st.textContent='Could not get audio: '+e.message;return null;}
+  }
+
   function start(){
     if(stream)closeMic();
     gotAudio=gotWords=false;
@@ -287,13 +314,28 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
     };
     rec.onend=function(){
       segs=segs.concat(sessSegs);sessSegs=[];interim='';render();
-      if(listening){setTimeout(function(){try{rec.start()}catch(x){}},isMobile?60:0);}
+      if(listening&&curTrack&&curTrack.readyState!=='live'){stop();st.textContent='Finished.';return;}
+      if(listening){setTimeout(function(){try{curTrack?rec.start(curTrack):rec.start()}catch(x){}},isMobile?60:0);}
     };
     listening=true;startT=lastVoice=performance.now();
     $('fil').textContent=0;$('wpm').textContent=0;
-    try{rec.start()}catch(x){}
-    if(isMobile){msg.textContent='Listening… speak clearly. (Level meter is off on phones while listening.)';msg.className='ok';}
-    else{openMic();}
+    var mode=$('src').value;curTrack=null;
+    if(mode==='mic'){
+      try{rec.start()}catch(x){}
+      if(isMobile){msg.textContent='Listening… speak clearly. (Level meter is off on phones while listening.)';msg.className='ok';}
+      else{openMic();}
+    }else if(!canTrack){
+      st.className='sub bad';st.textContent='Direct audio needs desktop Chrome or Edge 135 or newer. It does not work on phones.';
+      listening=false;btn.textContent='Start listening';btn.className='';return;
+    }else{
+      getTrack(mode).then(function(tr){
+        if(!listening)return;
+        if(!tr){stop();return;}
+        curTrack=tr;
+        try{rec.start(tr)}catch(x){st.className='sub bad';st.textContent='Could not start: '+x.message;stop();}
+      });
+      msg.textContent='Reading the audio directly (no microphone).';msg.className='ok';
+    }
     btn.textContent='Stop';btn.className='rec';st.textContent='Listening…';st.className='sub';
     clearTimeout(helpTimer);
     helpTimer=setTimeout(function(){
@@ -307,6 +349,9 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
   }
   function stop(){
     listening=false;clearTimeout(helpTimer);
+    if(aud){aud.pause();aud=null;}
+    if(disp){disp.getTracks().forEach(function(t){t.stop()});disp=null;}
+    curTrack=null;
     if(rec){try{rec.stop()}catch(x){}}
     closeMic();
     segs=segs.concat(sessSegs);sessSegs=[];interim='';render();
@@ -364,6 +409,7 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
   $('tAI').onclick=function(){startTest('ai')};
   $('tHu').onclick=function(){startTest('hu')};
   $('jump').onclick=function(){box.scrollTop=box.scrollHeight};
+  $('src').onchange=function(){$('afile').style.display=this.value==='file'?'block':'none'};
   btn.onclick=function(){listening?stop():start()};
   $('clear').onclick=function(){segs=[];sessSegs=[];interim='';startT=performance.now();$('fil').textContent=0;$('wpm').textContent=0;render();};
   $('copy').onclick=function(){var t=allText().trim();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(function(){st.textContent='Copied'}).catch(function(){});};
