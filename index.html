@@ -16,11 +16,15 @@ h1{font-size:1.15rem;margin:0}
 h2{font-size:.95rem;margin:0 0 6px}
 .sub{margin:0;color:var(--muted);font-size:.88rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
-.box{min-height:30vh;max-height:44vh;overflow-y:auto;font-size:1.35rem;line-height:1.5;word-wrap:break-word;overflow-wrap:anywhere}
+.box{min-height:30vh;max-height:44vh;overflow-y:auto;font-size:1.35rem;line-height:1.55;overflow-wrap:anywhere}
 .final{color:var(--text)}.interim{color:var(--muted)}.hint{color:var(--muted);font-size:1rem}
+.seg.alt{border-bottom:2px dotted var(--accent);cursor:pointer}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select,textarea{font:inherit}
 button{border:0;border-radius:10px;padding:12px 16px;font-size:.95rem;font-weight:600;cursor:pointer;background:var(--accent);color:#fff;touch-action:manipulation}
 button.rec{background:var(--rec)}button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+select,textarea{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:.95rem}
+textarea{width:100%;min-height:70px}
 .meter{position:relative;height:18px;background:var(--line);border-radius:9px;overflow:hidden}
 .zone{position:absolute;top:0;bottom:0;background:var(--ok);opacity:.25}
 .meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--accent);transition:width .07s}
@@ -30,6 +34,7 @@ button.rec{background:var(--rec)}button.ghost{background:transparent;color:var(-
 .stat{text-align:center}.stat b{display:block;font-size:1.4rem}.stat span{font-size:.75rem;color:var(--muted)}
 .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--rec)}
 #msg{font-size:.9rem;min-height:1.3em;margin-top:6px}
+#dbg{font-size:.78rem;color:var(--muted);font-family:ui-monospace,Menlo,monospace}
 ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-height:1.6}
 .note{font-size:.75rem;color:var(--muted);margin:6px 0 0}
 </style>
@@ -37,7 +42,7 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
 <body>
 <main>
   <h1>Live Captions + Voice Test Check</h1>
-  <p class="sub">For Versant / SVAR style tests: clear voice, quiet room, no long silence. Words show live as you speak.</p>
+  <p class="sub">Words show live as you speak. Grey is still being heard, black is final.</p>
 
   <div class="card">
     <h2>1. Quiet room check</h2>
@@ -58,7 +63,18 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
     </div>
   </div>
 
+  <div class="row">
+    <label class="sub" for="lang">Accent / language:</label>
+    <select id="lang">
+      <option value="en-US">English (US)</option>
+      <option value="en-IN">English (India)</option>
+      <option value="en-GB">English (UK)</option>
+      <option value="en-AU">English (Australia)</option>
+    </select>
+  </div>
+
   <div class="card box" id="box"><span class="hint">Your words will show here…</span></div>
+  <p class="sub">If a sentence has a dotted line, the engine had other guesses. Tap it to try the next guess.</p>
 
   <div class="row">
     <button id="toggle">Start listening</button>
@@ -66,6 +82,13 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
     <button class="ghost" id="clear">Clear</button>
   </div>
   <p id="st" class="sub"></p>
+  <p id="dbg">Status: ready</p>
+
+  <div class="card">
+    <h2>Auto-fix words (optional)</h2>
+    <p class="sub">If the engine often writes a wrong word, add a rule on its own line as wrong=right. Example: DTS=TTS</p>
+    <textarea id="fixes" placeholder="DTS=TTS&#10;versus=Versant"></textarea>
+  </div>
 
   <div class="card">
     <h2>Test tips</h2>
@@ -74,40 +97,62 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
       <li>Wired headset, mic about two fingers from the corner of your mouth, not in front of your lips.</li>
       <li>Use a quiet room. Turn off fans, TV and music.</li>
       <li>Start within 1–2 seconds after the beep. About 5–6 seconds of silence can skip the question.</li>
-      <li>Avoid fillers like “um” and “uh”. Read the sample at the same pace you will use in the test.</li>
+      <li>Avoid fillers like “um” and “uh”. Speak each word fully, not too fast.</li>
     </ul>
-    <p class="note">The level is relative to your device (dBFS), not true room decibels. A browser cannot measure real dB SPL. On phones the level meter is off while listening, because a phone cannot share its microphone with speech recognition. Test rules and numbers come from a web summary and can differ by company, so check your recruiter’s instructions.</p>
+    <p class="note">The level is relative to your device (dBFS), not true room decibels. Words come from your browser’s own speech engine, so no tool can promise zero mistakes. Choose the accent that matches your voice, use the auto-fix rules and tap-to-change guesses to correct them. On phones the level meter is off while listening. Test rules and numbers come from a web summary and can differ by company, so check your recruiter’s instructions.</p>
   </div>
 </main>
 <script>
 (function(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   var $=function(i){return document.getElementById(i)};
-  var box=$('box'),btn=$('toggle'),lvl=$('lvl'),msg=$('msg'),st=$('st');
+  var box=$('box'),btn=$('toggle'),lvl=$('lvl'),msg=$('msg'),st=$('st'),dbg=$('dbg');
   var isMobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
-  var finalText='',sessionFinal='',interim='',listening=false,rec=null,stream=null,ac=null,an=null,raf=null;
-  var lastVoice=0,startT=0,calibrating=false,calSamples=[];
+  var segs=[],sessSegs=[],interim='',listening=false,rec=null,stream=null,ac=null,an=null,raf=null;
+  var lastVoice=0,startT=0,calibrating=false,calSamples=[],gotAudio=false,gotWords=false,helpTimer=null,fixRules=[];
   var FILL=/\b(um+|uh+|uhm|umm|er|erm|hmm+)\b/gi;
   var VOICE_DB=-42;
 
+  // ---- saved settings (safe if storage is unavailable) ----
+  try{var s1=localStorage.getItem('lc_fixes');if(s1)$('fixes').value=s1;var s2=localStorage.getItem('lc_lang');if(s2)$('lang').value=s2;}catch(e){}
+  function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+  function parseFixes(){
+    fixRules=[];
+    $('fixes').value.split('\n').forEach(function(l){
+      var p=l.split('=');if(p.length<2)return;
+      var a=p[0].trim(),b=p.slice(1).join('=').trim();if(!a)return;
+      try{fixRules.push({re:new RegExp('(^|[^A-Za-z0-9])'+esc(a)+'(?![A-Za-z0-9])','gi'),to:b});}catch(e){}
+    });
+  }
+  function fix(t){fixRules.forEach(function(r){t=t.replace(r.re,function(m,pre){return pre+r.to})});return t}
+  $('fixes').oninput=function(){parseFixes();try{localStorage.setItem('lc_fixes',$('fixes').value)}catch(e){}render();recount();};
+  $('lang').onchange=function(){try{localStorage.setItem('lc_lang',$('lang').value)}catch(e){}if(listening){stop();start();}};
+  parseFixes();
+
+  function segText(g){return fix(g.alts[g.i]).trim()}
+  function allText(){return segs.concat(sessSegs).map(segText).join(' ')}
   function render(){
-    var f=finalText+sessionFinal;
-    if(!f&&!interim){box.innerHTML='<span class="hint">Your words will show here…</span>';return;}
+    var all=segs.concat(sessSegs);
+    if(!all.length&&!interim){box.innerHTML='<span class="hint">Your words will show here…</span>';return;}
     box.innerHTML='';
-    var a=document.createElement('span');a.className='final';a.textContent=f;
-    var b=document.createElement('span');b.className='interim';b.textContent=interim;
-    box.appendChild(a);box.appendChild(b);box.scrollTop=box.scrollHeight;
+    all.forEach(function(g){
+      var sp=document.createElement('span');sp.className='final seg'+(g.alts.length>1?' alt':'');
+      sp.textContent=segText(g)+' ';
+      if(g.alts.length>1)sp.onclick=function(){g.i=(g.i+1)%g.alts.length;render();recount();};
+      box.appendChild(sp);
+    });
+    var b=document.createElement('span');b.className='interim';b.textContent=fix(interim);box.appendChild(b);
+    box.scrollTop=box.scrollHeight;
   }
   function recount(){
-    var all=(finalText+sessionFinal).trim();
+    var all=allText().trim();
     var words=all?all.split(/\s+/).length:0;
-    var m=all.match(FILL);
-    $('fil').textContent=m?m.length:0;
+    var m=all.match(FILL);$('fil').textContent=m?m.length:0;
     var mins=(performance.now()-startT)/60000;
-    $('wpm').textContent=mins>0.05?Math.round(words/mins):0;
+    $('wpm').textContent=listening&&mins>0.05?Math.round(words/mins):$('wpm').textContent;
   }
+  function setDbg(t){dbg.textContent='Status: '+t}
 
-  // Timer for silence and words per minute (works on phone and desktop)
   setInterval(function(){
     if(!listening)return;
     var sil=(performance.now()-lastVoice)/1000;
@@ -137,13 +182,14 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
       $('db').textContent=db>-99?Math.round(db):'--';
       if(calibrating){calSamples.push(db);}
       else if(listening&&!isMobile){
-        if(db>VOICE_DB)lastVoice=performance.now();
+        var now=performance.now();
+        if(db>VOICE_DB)lastVoice=now;
         if(db>VOICE_DB){
           if(pk>0.97){msg.textContent='Too loud, it may distort. Move the mic back a little.';msg.className='bad';}
           else if(db<-32){msg.textContent='A bit quiet. Speak up or bring the mic slightly closer.';msg.className='warn';}
           else if(db>-12){msg.textContent='Too loud. Speak softer or move the mic away.';msg.className='warn';}
           else{msg.textContent='Good, clear level.';msg.className='ok';}
-        }else if((performance.now()-lastVoice)>=3500){msg.textContent='Silence is getting long. Keep speaking.';msg.className='warn';}
+        }else if(now-lastVoice>=3500){msg.textContent='Silence is getting long. Keep speaking.';msg.className='warn';}
       }
       raf=requestAnimationFrame(loop);
     })();
@@ -171,55 +217,78 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
     },4000);
   };
 
-  if(!SR){st.textContent='Live captions need Chrome (Android), Edge, or Safari. This browser does not support speech recognition.';btn.disabled=true;btn.style.opacity=.5;return;}
+  if(!SR){
+    st.textContent='This browser cannot do speech recognition. Open this page in Chrome (Android or desktop), Edge, or Safari, not inside another app.';
+    st.className='sub bad';btn.disabled=true;btn.style.opacity=.5;return;
+  }
 
   function start(){
-    if(stream)closeMic(); // free the mic from the noise check
+    if(stream)closeMic();
+    gotAudio=gotWords=false;
     rec=new SR();
-    rec.lang='en-US';
-    rec.continuous=!isMobile;   // phones work better one sentence at a time, restarted automatically
+    rec.lang=$('lang').value;
+    rec.continuous=!isMobile;
     rec.interimResults=true;
-    rec.maxAlternatives=1;
+    rec.maxAlternatives=3;
+    rec.onstart=function(){setDbg('mic started, waiting for sound…')};
+    rec.onaudiostart=function(){gotAudio=true;setDbg('mic is open')};
+    rec.onspeechstart=function(){setDbg('hearing speech…')};
+    rec.onspeechend=function(){setDbg('speech paused')};
+    rec.onnomatch=function(){setDbg('heard sound but could not match words')};
     rec.onresult=function(e){
-      var sf='',si='';
+      gotWords=true;st.textContent='Listening…';st.className='sub';
+      var ss=[],si='';
       for(var i=0;i<e.results.length;i++){
-        var t=e.results[i][0].transcript;
-        if(e.results[i].isFinal)sf+=t.trim()+' ';else si+=t;
+        var r=e.results[i];
+        if(r.isFinal){
+          var alts=[];
+          for(var j=0;j<r.length;j++){var t=r[j].transcript.trim();if(t&&alts.indexOf(t)<0)alts.push(t);}
+          if(alts.length)ss.push({alts:alts,i:0});
+        }else{si+=r[0].transcript;}
       }
-      sessionFinal=sf;interim=si;
+      sessSegs=ss;interim=si;
       lastVoice=performance.now();
+      setDbg('got words');
       render();recount();
     };
     rec.onerror=function(e){
-      if(e.error==='not-allowed'||e.error==='service-not-allowed'){st.textContent='Speech recognition blocked. Allow the microphone in browser settings, or open this page in its own tab.';stop();}
-      else if(e.error==='audio-capture'){st.textContent='No microphone found. Check your mic.';}
-      else if(e.error==='network'){st.textContent='No internet. Speech recognition needs internet.';}
-      else if(e.error!=='no-speech'&&e.error!=='aborted'){st.textContent='Error: '+e.error;}
+      setDbg('error: '+e.error);
+      if(e.error==='not-allowed'||e.error==='service-not-allowed'){st.textContent='Speech recognition is blocked here. Open this page in the Chrome app (not inside another app) and allow the microphone.';st.className='sub bad';stop();}
+      else if(e.error==='audio-capture'){st.textContent='No microphone found. Check your mic.';st.className='sub bad';}
+      else if(e.error==='network'){st.textContent='No internet. Speech recognition needs internet.';st.className='sub bad';}
+      else if(e.error!=='no-speech'&&e.error!=='aborted'){st.textContent='Error: '+e.error;st.className='sub bad';}
     };
     rec.onend=function(){
-      finalText+=sessionFinal;sessionFinal='';interim='';render();
+      segs=segs.concat(sessSegs);sessSegs=[];interim='';render();
       if(listening){setTimeout(function(){try{rec.start()}catch(x){}},isMobile?250:0);}
     };
     listening=true;startT=lastVoice=performance.now();
     $('fil').textContent=0;$('wpm').textContent=0;
     try{rec.start()}catch(x){}
-    if(isMobile){
-      msg.textContent='Listening… speak clearly. (Level meter is off on phones while listening.)';msg.className='ok';
-    }else{
-      openMic(); // desktop only: level meter alongside recognition
-    }
-    btn.textContent='Stop';btn.className='rec';st.textContent='Listening…';
+    if(isMobile){msg.textContent='Listening… speak clearly. (Level meter is off on phones while listening.)';msg.className='ok';}
+    else{openMic();}
+    btn.textContent='Stop';btn.className='rec';st.textContent='Listening…';st.className='sub';
+    clearTimeout(helpTimer);
+    helpTimer=setTimeout(function(){
+      if(listening&&!gotWords){
+        st.className='sub warn';
+        st.textContent=gotAudio
+          ?'The phone hears you but this page is not receiving words. Open the page directly in the Chrome app (not inside Claude or another app), then try again.'
+          :'The microphone did not start. Check microphone permission for your browser.';
+      }
+    },8000);
   }
   function stop(){
-    listening=false;
+    listening=false;clearTimeout(helpTimer);
     if(rec){try{rec.stop()}catch(x){}}
     closeMic();
-    finalText+=sessionFinal;sessionFinal='';interim='';render();
+    segs=segs.concat(sessSegs);sessSegs=[];interim='';render();
     btn.textContent='Start listening';btn.className='';st.textContent='Stopped';
+    setDbg('stopped');
   }
   btn.onclick=function(){listening?stop():start()};
-  $('clear').onclick=function(){finalText='';sessionFinal='';interim='';startT=performance.now();$('fil').textContent=0;$('wpm').textContent=0;render();};
-  $('copy').onclick=function(){var t=(finalText+sessionFinal).trim();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(function(){st.textContent='Copied'}).catch(function(){});};
+  $('clear').onclick=function(){segs=[];sessSegs=[];interim='';startT=performance.now();$('fil').textContent=0;$('wpm').textContent=0;render();};
+  $('copy').onclick=function(){var t=allText().trim();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(function(){st.textContent='Copied'}).catch(function(){});};
 })();
 </script>
 </body>
