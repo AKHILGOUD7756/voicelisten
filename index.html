@@ -16,7 +16,10 @@ h1{font-size:1.15rem;margin:0}
 h2{font-size:.95rem;margin:0 0 6px}
 .sub{margin:0;color:var(--muted);font-size:.88rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
-.box{min-height:30vh;max-height:44vh;overflow-y:auto;font-size:1.35rem;line-height:1.55;overflow-wrap:anywhere}
+.box{min-height:30vh;max-height:45vh;overflow-y:scroll;-webkit-overflow-scrolling:touch;scrollbar-width:auto;scrollbar-color:var(--accent) var(--line);font-size:1.05rem;line-height:1.5;overflow-wrap:anywhere}
+.box::-webkit-scrollbar{width:12px}
+.box::-webkit-scrollbar-track{background:var(--line);border-radius:6px}
+.box::-webkit-scrollbar-thumb{background:var(--accent);border-radius:6px;border:2px solid var(--line)}
 .final{color:var(--text)}.interim{color:var(--muted)}.hint{color:var(--muted);font-size:1rem}
 .seg.alt{border-bottom:2px dotted var(--accent);cursor:pointer}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -31,12 +34,13 @@ textarea{width:100%;min-height:70px}
 .scale{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);margin-top:3px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 @media (min-width:560px){.grid{grid-template-columns:repeat(4,1fr)}}
-.stat{text-align:center}.stat b{display:block;font-size:1.4rem}.stat span{font-size:.75rem;color:var(--muted)}
+.stat{text-align:center}.stat b{display:block;font-size:1.1rem}.stat span{font-size:.75rem;color:var(--muted)}
 .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--rec)}
 #msg{font-size:.9rem;min-height:1.3em;margin-top:6px}
 #dbg{font-size:.78rem;color:var(--muted);font-family:ui-monospace,Menlo,monospace}
 ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-height:1.6}
 .note{font-size:.75rem;color:var(--muted);margin:6px 0 0}
+#res{font-size:.85rem;line-height:1.6;margin-top:8px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -60,6 +64,8 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
       <div class="stat"><b id="wpm">0</b><span>words per minute</span></div>
       <div class="stat"><b id="fil">0</b><span>filler words (um, uh)</span></div>
       <div class="stat"><b id="db">--</b><span>level (dBFS, relative)</span></div>
+      <div class="stat"><b id="band">--</b><span>speech band 300–3400 Hz</span></div>
+      <div class="stat"><b id="snr">--</b><span>voice above noise (dB)</span></div>
     </div>
   </div>
 
@@ -73,16 +79,27 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
     </select>
   </div>
 
+  <label class="sub"><input type="checkbox" id="far"> Far / speaker mode (raw mic: no echo cancel, no noise filter. Use for AI voices from a speaker or when far away)</label>
+
   <div class="card box" id="box"><span class="hint">Your words will show here…</span></div>
-  <p class="sub">If a sentence has a dotted line, the engine had other guesses. Tap it to try the next guess.</p>
+  <p class="sub">If a sentence has a dotted line, the engine had other guesses. Tap it to try the next guess. Scroll the box to read all earlier words.</p>
 
   <div class="row">
     <button id="toggle">Start listening</button>
     <button class="ghost" id="copy">Copy</button>
     <button class="ghost" id="clear">Clear</button>
+    <button class="ghost" id="jump">Latest ↓</button>
   </div>
   <p id="st" class="sub"></p>
   <p id="dbg">Status: ready</p>
+
+  <div class="card">
+    <h2>3. Accuracy test</h2>
+    <p class="sub">Checks if words are heard correctly at your current volume and distance. Put the mic where you will really use it.</p>
+    <div class="row" style="margin-top:8px"><button id="tAI">Test AI voice (speaker)</button><button class="ghost" id="tHu">Test my voice</button></div>
+    <p class="sub" id="tSent" style="margin-top:8px"></p>
+    <div id="res" class="sub"></div>
+  </div>
 
   <div class="card">
     <h2>Auto-fix words (optional)</h2>
@@ -109,7 +126,7 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
   var box=$('box'),btn=$('toggle'),lvl=$('lvl'),msg=$('msg'),st=$('st'),dbg=$('dbg');
   var isMobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
   var segs=[],sessSegs=[],interim='',listening=false,rec=null,stream=null,ac=null,an=null,raf=null;
-  var lastVoice=0,startT=0,calibrating=false,calSamples=[],gotAudio=false,gotWords=false,helpTimer=null,fixRules=[];
+  var lastVoice=0,startT=0,calibrating=false,calSamples=[],gotAudio=false,gotWords=false,helpTimer=null,fixRules=[],calNoise=null,testRun=null;
   var FILL=/\b(um+|uh+|uhm|umm|er|erm|hmm+)\b/gi;
   var VOICE_DB=-42;
 
@@ -128,10 +145,13 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
   $('fixes').oninput=function(){parseFixes();try{localStorage.setItem('lc_fixes',$('fixes').value)}catch(e){}render();recount();};
   $('lang').onchange=function(){try{localStorage.setItem('lc_lang',$('lang').value)}catch(e){}if(listening){stop();start();}};
   parseFixes();
+  try{if(localStorage.getItem('lc_far')==='1')$('far').checked=true}catch(e){}
+  $('far').onchange=function(){try{localStorage.setItem('lc_far',$('far').checked?'1':'0')}catch(e){}};
 
   function segText(g){return fix(g.alts[g.i]).trim()}
   function allText(){return segs.concat(sessSegs).map(segText).join(' ')}
   function render(){
+    var atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<60,keep=box.scrollTop;
     var all=segs.concat(sessSegs);
     if(!all.length&&!interim){box.innerHTML='<span class="hint">Your words will show here…</span>';return;}
     box.innerHTML='';
@@ -142,7 +162,7 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
       box.appendChild(sp);
     });
     var b=document.createElement('span');b.className='interim';b.textContent=fix(interim);box.appendChild(b);
-    box.scrollTop=box.scrollHeight;
+    box.scrollTop=atEnd?box.scrollHeight:keep;
   }
   function recount(){
     var all=allText().trim();
@@ -168,18 +188,25 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
   async function openMic(){
     if(stream)return true;
     try{
-      stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+      var far=$('far').checked;
+      stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:!far,noiseSuppression:!far,autoGainControl:true}});
     }catch(e){msg.textContent='Microphone blocked. Allow mic access, or open this page in its own tab.';msg.className='bad';return false;}
     ac=new (window.AudioContext||window.webkitAudioContext)();
     if(ac.state==='suspended'){try{ac.resume()}catch(x){}}
-    var src=ac.createMediaStreamSource(stream);an=ac.createAnalyser();an.fftSize=1024;src.connect(an);
-    var d=new Float32Array(an.fftSize);
+    var src=ac.createMediaStreamSource(stream);an=ac.createAnalyser();an.fftSize=2048;src.connect(an);
+    var d=new Float32Array(an.fftSize),fd=new Float32Array(an.frequencyBinCount);
     (function loop(){
       an.getFloatTimeDomainData(d);
       var s=0,pk=0;for(var k=0;k<d.length;k++){var v=Math.abs(d[k]);s+=v*v;if(v>pk)pk=v;}
       var rms=Math.sqrt(s/d.length),db=rms>0?20*Math.log10(rms):-100;
       lvl.style.width=Math.max(0,Math.min(100,(db+70)/60*100))+'%';
       $('db').textContent=db>-99?Math.round(db):'--';
+      an.getFloatFrequencyData(fd);
+      var bw=ac.sampleRate/an.fftSize,pt=0,ps=0;
+      for(var q=2;q<fd.length;q++){var fq=q*bw;if(fq<80||fq>8000)continue;var pw=Math.pow(10,fd[q]/10);pt+=pw;if(fq>=300&&fq<=3400)ps+=pw;}
+      var bandPct=pt>0?Math.round(ps/pt*100):0;
+      if(db>VOICE_DB){$('band').textContent=bandPct+'%';if(calNoise!==null)$('snr').textContent=Math.round(db-calNoise);}
+      if(testRun)testRun.samples.push({db:db,band:bandPct});
       if(calibrating){calSamples.push(db);}
       else if(listening&&!isMobile){
         var now=performance.now();
@@ -208,7 +235,7 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
     setTimeout(function(){
       calibrating=false;
       var avg=calSamples.reduce(function(a,b){return a+b},0)/Math.max(1,calSamples.length);
-      var t,c;
+      calNoise=avg;var t,c;
       if(avg<-58){t='Quiet room. Good for the test ('+Math.round(avg)+' dBFS).';c='ok';}
       else if(avg<-48){t='Some background noise ('+Math.round(avg)+' dBFS). Try a quieter spot.';c='warn';}
       else{t='Too noisy ('+Math.round(avg)+' dBFS). Turn off fans, TV, music and close the door.';c='bad';}
@@ -260,7 +287,7 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
     };
     rec.onend=function(){
       segs=segs.concat(sessSegs);sessSegs=[];interim='';render();
-      if(listening){setTimeout(function(){try{rec.start()}catch(x){}},isMobile?250:0);}
+      if(listening){setTimeout(function(){try{rec.start()}catch(x){}},isMobile?60:0);}
     };
     listening=true;startT=lastVoice=performance.now();
     $('fil').textContent=0;$('wpm').textContent=0;
@@ -286,6 +313,57 @@ ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-hei
     btn.textContent='Start listening';btn.className='';st.textContent='Stopped';
     setDbg('stopped');
   }
+  var SENT='Artificial intelligence voice assistants can answer customer questions clearly and quickly.';
+  function eh(s){return s.replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+  function norm(s){return s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean)}
+  function wer(ref,hyp){var a=norm(ref),b=norm(hyp),m=a.length,n=b.length,d=[],i,j;
+    for(i=0;i<=m;i++)d[i]=[i];for(j=1;j<=n;j++)d[0][j]=j;
+    for(i=1;i<=m;i++)for(j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+    return Math.max(0,Math.round((1-d[m][n]/m)*100));}
+  function pc(arr,p){arr=arr.slice().sort(function(a,b){return a-b});return arr[Math.floor((arr.length-1)*p)]}
+  function finishTest(id){
+    if(!testRun||testRun.id!==id)return;
+    var t=testRun;testRun=null;
+    var heard=allText().trim();stop();
+    var acc=wer(SENT,heard);
+    var h='<b>Heard:</b> '+(heard?eh(heard):'(nothing)')+'<br><b>Word accuracy: '+acc+'%</b> '+(acc>=90?'(great)':acc>=70?'(ok)':'(poor)');
+    if(t.samples.length>20){
+      var dbs=t.samples.map(function(x){return x.db}),loud=pc(dbs,0.9),floor=pc(dbs,0.1);
+      var vo=t.samples.filter(function(x){return x.db>VOICE_DB});
+      var band=vo.length?Math.round(vo.reduce(function(s,x){return s+x.band},0)/vo.length):0;
+      h+='<br>Loudest: '+Math.round(loud)+' dBFS · noise floor: '+Math.round(floor)+' dBFS · voice above noise: '+Math.round(loud-floor)+' dB · speech band: '+band+'%';
+      var adv=[];
+      if(loud<-35)adv.push('Sound is weak. Move the mic closer or raise the speaker volume.');
+      if(loud-floor<15)adv.push('Too much noise compared with the voice. Reduce noise or move closer.');
+      if(vo.length&&band<45)adv.push('Little speech-range sound. Check for hum, fan or muffled audio.');
+      if(loud>-6)adv.push('Too loud, it may distort. Lower the volume.');
+      if(adv.length)h+='<br>'+adv.join(' ');
+    }else if(isMobile){h+='<br>Level details are off on phones while listening.';}
+    if(!heard)h+='<br>No words arrived. Try Far / speaker mode, raise the volume, or put the mic near the speaker.';
+    $('res').innerHTML=h;
+  }
+  function startTest(kind){
+    if(listening)stop();
+    segs=[];sessSegs=[];interim='';render();$('res').textContent='';
+    var id=Date.now();testRun={samples:[],id:id};start();
+    if(kind==='ai'){
+      $('tSent').textContent='AI voice is speaking. Keep the speaker and mic where you will use them.';
+      if(!window.speechSynthesis){$('res').textContent='This browser has no AI voice (speech synthesis).';testRun=null;stop();return;}
+      setTimeout(function(){
+        if(!testRun||testRun.id!==id)return;
+        var u=new SpeechSynthesisUtterance(SENT);u.lang='en-US';u.rate=0.95;
+        u.onend=function(){setTimeout(function(){finishTest(id)},2500)};
+        u.onerror=function(){setTimeout(function(){finishTest(id)},500)};
+        speechSynthesis.cancel();speechSynthesis.speak(u);
+      },1500);
+    }else{
+      $('tSent').textContent='Read aloud: “'+SENT+'”';
+      setTimeout(function(){finishTest(id)},14000);
+    }
+  }
+  $('tAI').onclick=function(){startTest('ai')};
+  $('tHu').onclick=function(){startTest('hu')};
+  $('jump').onclick=function(){box.scrollTop=box.scrollHeight};
   btn.onclick=function(){listening?stop():start()};
   $('clear').onclick=function(){segs=[];sessSegs=[];interim='';startT=performance.now();$('fil').textContent=0;$('wpm').textContent=0;render();};
   $('copy').onclick=function(){var t=allText().trim();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(function(){st.textContent='Copied'}).catch(function(){});};
