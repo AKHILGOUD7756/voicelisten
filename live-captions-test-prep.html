@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live Captions + Voice Test Check</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#14171c;--muted:#7b828d;--accent:#2563eb;--rec:#dc2626;--ok:#16a34a;--warn:#d97706;--line:#e3e6ea;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--card:#181b21;--text:#f1f3f6;--muted:#8a919c;--accent:#60a5fa;--rec:#f87171;--ok:#4ade80;--warn:#fbbf24;--line:#2a2f38;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1115;--card:#181b21;--text:#f1f3f6;--muted:#8a919c;--accent:#60a5fa;--rec:#f87171;--ok:#4ade80;--warn:#fbbf24;--line:#2a2f38;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:780px;padding:18px 14px;display:flex;flex-direction:column;gap:12px}
+h1{font-size:1.2rem;margin:0}
+h2{font-size:.95rem;margin:0 0 6px}
+.sub{margin:0;color:var(--muted);font-size:.88rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.box{min-height:34vh;max-height:46vh;overflow-y:auto;font-size:1.5rem;line-height:1.5}
+.final{color:var(--text)}.interim{color:var(--muted)}.hint{color:var(--muted);font-size:1rem}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{border:0;border-radius:10px;padding:11px 18px;font-size:.95rem;font-weight:600;cursor:pointer;background:var(--accent);color:#fff}
+button.rec{background:var(--rec)}button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.meter{position:relative;height:18px;background:var(--line);border-radius:9px;overflow:hidden}
+.zone{position:absolute;top:0;bottom:0;background:var(--ok);opacity:.25}
+.meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--accent);transition:width .07s}
+.scale{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);margin-top:3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{text-align:center}.stat b{display:block;font-size:1.5rem}.stat span{font-size:.75rem;color:var(--muted)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--rec)}
+#msg{font-size:.9rem;min-height:1.3em}
+ul{margin:4px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted);line-height:1.6}
+.note{font-size:.75rem;color:var(--muted);margin:6px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Live Captions + Voice Test Check</h1>
+  <p class="sub">For Versant / SVAR style tests: clear voice, quiet room, no long silence. Words show live as you speak.</p>
+
+  <div class="card">
+    <h2>1. Quiet room check</h2>
+    <div class="row"><button class="ghost" id="calib">Check background noise (4 sec, stay silent)</button><span id="calres" class="sub"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Voice level</h2>
+    <div class="meter"><div class="zone" style="left:55%;width:30%"></div><i id="lvl"></i></div>
+    <div class="scale"><span>too quiet</span><span>good zone</span><span>too loud</span></div>
+    <div id="msg" class="sub">Press Start and speak at normal volume.</div>
+    <div class="grid" style="margin-top:10px">
+      <div class="stat"><b id="sil">0.0s</b><span>silence (keep under 5s)</span></div>
+      <div class="stat"><b id="wpm">0</b><span>words per minute</span></div>
+      <div class="stat"><b id="fil">0</b><span>filler words (um, uh)</span></div>
+      <div class="stat"><b id="db">--</b><span>level (dBFS, relative)</span></div>
+    </div>
+  </div>
+
+  <div class="card box" id="box"><span class="hint">Your words will show here…</span></div>
+
+  <div class="row">
+    <button id="toggle">Start listening</button>
+    <button class="ghost" id="copy">Copy</button>
+    <button class="ghost" id="clear">Clear</button>
+    <span id="st" class="sub"></span>
+  </div>
+
+  <div class="card">
+    <h2>Test tips</h2>
+    <ul>
+      <li>Speak at a clear, normal conversation volume. Stay in the green zone.</li>
+      <li>Wired headset, mic about two fingers from the corner of your mouth, not in front of your lips.</li>
+      <li>Use a quiet room. Turn off fans, TV and music.</li>
+      <li>Start within 1–2 seconds after the beep. About 5–6 seconds of silence can skip the question.</li>
+      <li>Avoid fillers like "um" and "uh". Read the sample at the same pace you will use in the test.</li>
+    </ul>
+    <p class="note">The level is relative to your device (dBFS), not true room decibels. A browser cannot measure real dB SPL. Test rules and numbers come from a web summary and can differ by company, so check your recruiter's instructions.</p>
+  </div>
+</main>
+<script>
+(function(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  var $=function(i){return document.getElementById(i)};
+  var box=$('box'),btn=$('toggle'),lvl=$('lvl'),msg=$('msg'),st=$('st');
+  var finalText='',interim='',listening=false,rec=null,stream=null,ac=null,an=null,raf=null;
+  var lastVoice=0,startT=0,wordCount=0,fillers=0,calibrating=false,calSamples=[];
+  var FILL=/\b(um+|uh+|uhm|umm|er|erm|hmm+)\b/gi;
+  var VOICE_DB=-42;
+
+  function render(){
+    if(!finalText&&!interim){box.innerHTML='<span class="hint">Your words will show here…</span>';return;}
+    box.innerHTML='';
+    var f=document.createElement('span');f.className='final';f.textContent=finalText;
+    var i=document.createElement('span');i.className='interim';i.textContent=interim;
+    box.appendChild(f);box.appendChild(i);box.scrollTop=box.scrollHeight;
+  }
+
+  async function openMic(){
+    if(stream)return true;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    }catch(e){msg.textContent='Microphone blocked. Allow mic access, or open this page in its own tab.';msg.className='bad';return false;}
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    var src=ac.createMediaStreamSource(stream);an=ac.createAnalyser();an.fftSize=1024;src.connect(an);
+    var d=new Float32Array(an.fftSize);
+    (function loop(){
+      an.getFloatTimeDomainData(d);
+      var s=0,pk=0;for(var k=0;k<d.length;k++){var v=Math.abs(d[k]);s+=v*v;if(v>pk)pk=v;}
+      var rms=Math.sqrt(s/d.length),db=rms>0?20*Math.log10(rms):-100;
+      var pct=Math.max(0,Math.min(100,(db+70)/60*100)); // -70..-10 dBFS
+      lvl.style.width=pct+'%';
+      $('db').textContent=db>-99?Math.round(db):'--';
+      var now=performance.now();
+      if(calibrating){calSamples.push(db);}
+      else if(listening){
+        if(db>VOICE_DB)lastVoice=now;
+        var sil=(now-lastVoice)/1000;
+        var se=$('sil');se.textContent=sil.toFixed(1)+'s';
+        se.className=sil>=5?'bad':sil>=3.5?'warn':'ok';
+        if(db>VOICE_DB){
+          if(pk>0.97){msg.textContent='Too loud, it may distort. Move the mic back a little.';msg.className='bad';}
+          else if(db<-32){msg.textContent='A bit quiet. Speak up or bring the mic slightly closer.';msg.className='warn';}
+          else if(db>-12){msg.textContent='Too loud. Speak softer or move the mic away.';msg.className='warn';}
+          else{msg.textContent='Good, clear level.';msg.className='ok';}
+        }else if(sil>=3.5){msg.textContent='Silence is getting long. Keep speaking.';msg.className='warn';}
+        var mins=(now-startT)/60000;if(mins>0.05)$('wpm').textContent=Math.round(wordCount/mins);
+      }
+      raf=requestAnimationFrame(loop);
+    })();
+    return true;
+  }
+  function closeMic(){
+    if(raf)cancelAnimationFrame(raf);
+    if(stream)stream.getTracks().forEach(function(t){t.stop()});
+    if(ac)ac.close();stream=ac=an=raf=null;lvl.style.width='0';
+  }
+
+  $('calib').onclick=async function(){
+    if(listening)return;
+    if(!(await openMic()))return;
+    calibrating=true;calSamples=[];$('calres').textContent='Measuring… stay silent';
+    setTimeout(function(){
+      calibrating=false;
+      var avg=calSamples.reduce(function(a,b){return a+b},0)/Math.max(1,calSamples.length);
+      var t,c;
+      if(avg<-58){t='Quiet room. Good for the test ('+Math.round(avg)+' dBFS).';c='ok';}
+      else if(avg<-48){t='Some background noise ('+Math.round(avg)+' dBFS). Try a quieter spot.';c='warn';}
+      else{t='Too noisy ('+Math.round(avg)+' dBFS). Turn off fans, TV, music and close the door.';c='bad';}
+      $('calres').textContent=t;$('calres').className='sub '+c;
+      closeMic();
+    },4000);
+  };
+
+  if(!SR){st.textContent='Live captions need Chrome, Edge or Safari.';btn.disabled=true;btn.style.opacity=.5;return;}
+
+  async function start(){
+    if(!(await openMic()))return;
+    rec=new SR();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;
+    rec.onresult=function(e){
+      interim='';
+      for(var i=e.resultIndex;i<e.results.length;i++){
+        var t=e.results[i][0].transcript;
+        if(e.results[i].isFinal){
+          finalText+=t.trim()+' ';
+          wordCount+=t.trim().split(/\s+/).filter(Boolean).length;
+          var m=t.match(FILL);if(m){fillers+=m.length;$('fil').textContent=fillers;}
+        }else interim+=t;
+      }
+      render();
+    };
+    rec.onerror=function(e){if(e.error==='not-allowed'||e.error==='service-not-allowed'){st.textContent='Speech recognition blocked. Open in its own tab.';stop();}};
+    rec.onend=function(){if(listening){try{rec.start()}catch(x){}}};
+    listening=true;startT=lastVoice=performance.now();wordCount=0;fillers=0;$('fil').textContent=0;$('wpm').textContent=0;
+    try{rec.start()}catch(x){}
+    btn.textContent='Stop';btn.className='rec';st.textContent='Listening…';
+  }
+  function stop(){
+    listening=false;if(rec){try{rec.stop()}catch(x){}}
+    closeMic();interim='';render();btn.textContent='Start listening';btn.className='';st.textContent='Stopped';
+  }
+  btn.onclick=function(){listening?stop():start()};
+  $('clear').onclick=function(){finalText='';interim='';fillers=0;wordCount=0;$('fil').textContent=0;render();};
+  $('copy').onclick=function(){var t=finalText.trim();if(t&&navigator.clipboard)navigator.clipboard.writeText(t).then(function(){st.textContent='Copied'}).catch(function(){});};
+})();
+</script>
+</body>
+</html>
